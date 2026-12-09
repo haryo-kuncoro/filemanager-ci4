@@ -16,10 +16,23 @@ class Login extends BaseController
         return view('auth/login');
     }
 
+    /** Token ceklis "bukan robot" (JSON, dilindungi CSRF). */
+    public function captcha()
+    {
+        return $this->response->setJSON(['ok' => true, 'token' => \App\Libraries\LoginCaptcha::issue(), 'csrf' => csrf_hash()]);
+    }
+
     public function attempt()
     {
         $username = (string) $this->request->getPost('username');
         $password = (string) $this->request->getPost('password');
+
+        if (\App\Libraries\LoginCaptcha::enabled()) {
+            $capErr = \App\Libraries\LoginCaptcha::verify((string) $this->request->getPost('captcha_token'), (string) $this->request->getPost('website'));
+            if ($capErr !== null) {
+                return redirect()->back()->withInput()->with('error', $capErr);
+            }
+        }
 
         [$user, $error] = $this->auth->attempt($username, $password);
         if ($user === null) {

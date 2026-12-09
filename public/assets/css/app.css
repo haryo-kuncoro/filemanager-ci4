@@ -179,6 +179,10 @@ body.fm-fullpage .fm-navbar { flex: 0 0 auto; }
 .fm-up-item .nm span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fm-up-item .progress { height: .3rem; margin-top: .3rem; }
 .fm-up-item.error .msg { color: var(--bs-danger); }
+.fm-up-item.blocked { background: var(--bs-danger-bg-subtle); border-left: 3px solid var(--bs-danger); }
+.fm-up-item.blocked .nm span:first-child { color: var(--bs-danger-text-emphasis); font-weight: 600; }
+.fm-up-item.blocked .progress-bar { background: var(--bs-danger); }
+.fm-up-item.blocked .msg { font-weight: 600; white-space: normal; }
 .fm-up-item.done .progress-bar { background: var(--bs-success); }
 
 /* ---------- Pratinjau ---------- */
@@ -237,3 +241,13 @@ body.fm-fullpage .fm-navbar { flex: 0 0 auto; }
 
 .lp-logo { max-height: 88px; max-width: 70%; height: auto; width: auto; object-fit: contain; }
 .fm-list.grid .fm-title { justify-content: center; }
+
+/* Ceklis "Saya bukan robot" */
+.lp-captcha { display: flex; align-items: center; gap: .75rem; padding: .7rem .9rem; border: 1px solid var(--bs-border-color); border-radius: .5rem; background: var(--bs-tertiary-bg); cursor: pointer; user-select: none; }
+.lp-cap-check { width: 1.7rem; height: 1.7rem; border: 2px solid var(--bs-secondary-color); border-radius: .3rem; background: var(--bs-body-bg); display: inline-flex; align-items: center; justify-content: center; padding: 0; color: #fff; flex: none; }
+.lp-cap-check:focus-visible { outline: 3px solid rgba(var(--bs-primary-rgb), .4); outline-offset: 2px; }
+.lp-captcha.ok { border-color: var(--bs-success); }
+.lp-captcha.ok .lp-cap-check { background: var(--bs-success); border-color: var(--bs-success); }
+.lp-captcha.err { border-color: var(--bs-danger); }
+.lp-captcha.err .lp-cap-label { color: var(--bs-danger); }
+.lp-cap-label { font-weight: 500; }

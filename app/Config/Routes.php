@@ -14,6 +14,7 @@ $routes->set404Override('App\Controllers\ErrorPage::notFound'); // halaman 404 k
 // ---------------------------------------------------------------------
 $routes->get('login', 'Login::index');
 $routes->post('login', 'Login::attempt');
+$routes->post('login/captcha', 'Login::captcha');
 $routes->post('logout', 'Login::logout');
 $routes->get('manifest.webmanifest', 'Pwa::manifest'); // PWA
 $routes->get('brand/logo', 'Brand::logo');           // logo untuk halaman login
@@ -114,6 +115,9 @@ $routes->group('', ['filter' => 'auth'], static function ($routes) {
 
         $routes->get('settings', 'Admin\Settings::index', ['filter' => 'perm:settings.manage']);
         $routes->post('settings/logo', 'Admin\Settings::uploadLogo', ['filter' => 'perm:settings.manage']);
+        $routes->post('settings/login', 'Admin\Settings::saveLoginSecurity', ['filter' => 'perm:settings.manage']);
+        $routes->post('settings/antivirus', 'Admin\Settings::saveAntivirus', ['filter' => 'perm:settings.manage']);
+        $routes->post('settings/antivirus/test', 'Admin\Settings::testAntivirus', ['filter' => 'perm:settings.manage']);
         $routes->post('settings/logo/delete', 'Admin\Settings::deleteLogo', ['filter' => 'perm:settings.manage']);
         $routes->get('backups', 'Admin\Backups::index', ['filter' => 'perm:backup.manage']);
         $routes->post('backups', 'Admin\Backups::create', ['filter' => 'perm:backup.manage']);

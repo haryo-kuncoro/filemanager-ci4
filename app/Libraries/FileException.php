@@ -8,9 +8,16 @@ namespace App\Libraries;
  */
 class FileException extends \RuntimeException
 {
-    public function __construct(string $message, int $httpCode = 400)
+    /** @param array<string,mixed> $extra data tambahan untuk balasan JSON (mis. ['virus' => true]) */
+    public function __construct(string $message, int $httpCode = 400, private array $extra = [])
     {
         parent::__construct($message, $httpCode);
+    }
+
+    /** @return array<string,mixed> */
+    public function extra(): array
+    {
+        return $this->extra;
     }
 
     public function httpCode(): int

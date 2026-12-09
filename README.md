@@ -49,6 +49,34 @@ Aplikasi dapat dipasang di HP/laptop (Chrome/Edge: tombol **Pasang** di bilah at
 - Service worker `public/sw.js` **hanya menyimpan aset statis** (`/assets/...`). Halaman, API, unduhan, pratinjau, dan tautan berbagi tidak pernah di-cache, jadi tidak ada data pengguna di perangkat. Saat offline tampil halaman "Tidak ada koneksi"; berkas tetap membutuhkan internet.
 - Setelah memperbarui aplikasi, ubah `VERSION` di `public/sw.js` agar cache aset lama dibersihkan.
 
+**Muncul "Tidak ada koneksi internet" padahal online?** Sejak v1.8.1 service worker mencoba ulang sekali saat permintaan halaman gagal, dan membedakan *perangkat offline* dari *server tidak merespons*. Jika pesan "Server tidak merespons" sering muncul, periksa error log hosting (batas proses/CPU/memori, LiteSpeed/Apache memutus koneksi). Untuk memaksa pembaruan: DevTools → Application → Service Workers → Unregister, lalu muat ulang.
+
+**Bilah status terpotong di ponsel/PWA?** Penyebabnya tinggi layar `100vh` di browser ponsel mencakup area di balik bilah alamat/navigasi, sehingga bagian bawah (bilah status) tertutup sampai halaman dimuat ulang. Sejak v1.9.1 tinggi memakai tinggi tampilan nyata (`innerHeight`/`dvh`) dan area aman layar (`safe-area-inset-bottom`). Setelah memperbarui, naikkan `VERSION` di `sw.js` (sudah dilakukan) agar CSS lama tidak tertahan.
+
+**Error `Call to undefined function putenv()` setelah instalasi?** Banyak hosting menonaktifkan `putenv` lewat `disable_functions`. Sejak v1.9.2 `system/Config/DotEnv.php` di `vendor/` sudah dipatch agar memeriksa `function_exists('putenv')`; nilai `.env` tetap terbaca lewat `$_ENV`/`$_SERVER`. Jika Anda menimpa `vendor/` dengan CodeIgniter asli, ulangi patch tersebut (baris `if (getenv($name, true) === false)` pada `setVariable()`).
+
+## Ceklis "Saya bukan robot" di login (v1.10.1)
+
+Halaman login memuat ceklis verifikasi tanpa layanan eksternal. Saat diklik, browser meminta token acak ke server (disimpan di sesi); token wajib dikirim bersama formulir, hanya berlaku sekali, minimal 1 detik dan maksimal 15 menit setelah terbit. Ada juga kolom jebakan (honeypot). Kegagalan ceklis tidak dihitung sebagai percobaan sandi. Admin dapat mematikannya di **Pengaturan → Keamanan login**. Ini pencegah bot sederhana, bukan captcha berbasis tantangan seperti reCAPTCHA; pembatasan percobaan login tetap berlaku.
+
+## Antivirus unggahan (v1.10.0)
+
+Setiap berkas dipindai setelah selesai diunggah dan **sebelum** masuk penyimpanan. Pada unggahan banyak berkas/folder, hanya berkas bermasalah yang diblokir (ditandai merah dengan ikon perisai di panel unggah, plus ringkasan di notifikasi dan log `Unggah diblokir (virus)`); berkas lain tetap terunggah.
+
+Atur di **Administrasi → Pengaturan → Antivirus unggahan** (izin `settings.manage`):
+
+| Mode | Perilaku |
+|---|---|
+| Otomatis | ClamAV bila tersedia, jika tidak memakai heuristik |
+| ClamAV | ClamAV; beralih ke heuristik bila tidak tersedia |
+| Heuristik saja | Hanya pemindai bawaan |
+
+Urutan ClamAV: (1) socket **clamd** (`127.0.0.1:3310` atau `/var/run/clamav/clamd.ctl`, dideteksi otomatis atau isi manual) — tidak butuh `exec`, (2) biner `clamdscan`/`clamscan` lewat `proc_open`. Tombol **Uji ClamAV** menampilkan ketersediaan + versi, lalu menguji deteksi berkas EICAR dengan konfigurasi tersimpan dan menunjukkan mesin yang benar-benar dipakai.
+
+**Heuristik** (PHP murni) mendeteksi: berkas uji EICAR, webshell/kode PHP tersembunyi (termasuk di dalam gambar), executable (PE/ELF/Mach-O) yang menyamar, PowerShell terenkode/dropper skrip, PDF aktif (`/Launch`, JavaScript otomatis), makro tersembunyi di docx/xlsx/pptx, SVG berskrip, isi ZIP (EICAR, executable berekstensi ganda seperti `faktur.pdf.exe`, skrip berisiko) dan bom ZIP. Ini **bukan pengganti antivirus sungguhan**; di VPS sebaiknya pasang `clamav-daemon`. Berkas di atas batas ukuran (bawaan 256 MB) tidak dipindai; antivirus dapat dimatikan dari halaman yang sama. Jika clamd membalas galat (mis. melewati `StreamMaxLength`), pemindaian otomatis beralih ke heuristik, bukan memblokir.
+
+Catatan: pengujian dilakukan dengan clamd/clamscan tiruan (protokol INSTREAM dan kode keluar), bukan ClamAV asli.
+
 ## Pengaturan & logo
 Menu **Administrasi → Pengaturan** (izin `settings.manage`, bawaan hanya `administrator`, dapat diberikan ke peran lain di Peran & Izin).
 - **Logo aplikasi** tampil di atas panel login; jika belum diatur, tidak ada logo. Format PNG/JPG/GIF/WebP maks. 1 MB (disarankan PNG transparan). Bila ekstensi `gd` aktif, gambar otomatis diperkecil (maks. 600 px) dan dirender ulang ke PNG sehingga metadata/muatan tersembunyi terbuang (GIF animasi menjadi gambar diam).

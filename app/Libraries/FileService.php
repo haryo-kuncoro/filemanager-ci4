@@ -690,6 +690,22 @@ class FileService
             return ['done' => false, 'received' => $received];
         }
 
+        // ---- selesai: pindai virus sebelum berkas masuk penyimpanan ----
+        $scan = (new Antivirus())->scan($part, $name);
+        if ($scan['status'] === 'infected') {
+            @unlink($part);
+            @rmdir($dir);
+            ActivityLogModel::record('upload_blocked', $this->auth->user(), null, $name, [
+                'signature' => $scan['signature'], 'engine' => $scan['engine'], 'size' => $received,
+            ]);
+
+            throw new FileException(
+                'Diblokir: terdeteksi ' . $scan['signature'] . ' (' . self::engineLabel($scan['engine']) . ').',
+                422,
+                ['virus' => true, 'signature' => $scan['signature'], 'engine' => $scan['engine']]
+            );
+        }
+
         // ---- selesai: finalisasi ----
         $mime        = $this->storage->detectMime($part, $name);
         $storageName = $this->storage->newStorageName();
@@ -715,6 +731,15 @@ class FileService
             'done' => true,
             'item' => $this->serialize($this->nodes->find($id) + ['owner_name' => $this->auth->user()['name'] ?? null]),
         ];
+    }
+
+    public static function engineLabel(string $engine): string
+    {
+        return match ($engine) {
+            'clamav-socket', 'clamav-binary' => 'ClamAV',
+            'heuristic'                      => 'heuristik',
+            default                          => $engine,
+        };
     }
 
     /** Batalkan upload yang sedang berjalan. */

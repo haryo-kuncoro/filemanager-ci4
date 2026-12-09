@@ -1015,7 +1015,7 @@
     // ======================================================================
     // Unggah (per-potongan, 2 berkas paralel, folder bersarang)
     // ======================================================================
-    const U = { jobs: [], running: 0, MAX: 2, dirCache: new Map(), total: 0, done: 0, failed: 0, refreshTimer: null };
+    const U = { jobs: [], running: 0, MAX: 2, dirCache: new Map(), total: 0, done: 0, failed: 0, blocked: 0, refreshTimer: null };
 
     $('#inpFiles').addEventListener('change', (e) => {
         enqueue(Array.prototype.map.call(e.target.files, (f) => ({ file: f, rel: f.name })), S.parent);
@@ -1064,7 +1064,7 @@
         const pending = U.jobs.filter((j) => j.status === 'queued' || j.status === 'uploading').length;
         $('#upTitle').textContent = pending
             ? 'Mengunggah ' + (U.done + U.failed + 1 > U.total ? U.total : U.done + U.failed + 1) + ' dari ' + U.total + '…'
-            : 'Selesai: ' + U.done + ' berhasil' + (U.failed ? ', ' + U.failed + ' gagal' : '');
+            : 'Selesai: ' + U.done + ' berhasil' + (U.failed - U.blocked > 0 ? ', ' + (U.failed - U.blocked) + ' gagal' : '') + (U.blocked ? ', ' + U.blocked + ' diblokir (virus)' : '');
     }
 
     function pump() {
@@ -1160,17 +1160,26 @@
             job.ui.cancel.remove();
             scheduleRefresh();
         } catch (err) {
-            failJob(job, err.status === -1 ? 'Dibatalkan' : err.message);
+            failJob(job, err.status === -1 ? 'Dibatalkan' : err.message, !!(err.data && err.data.virus));
             if (job.uid) api('POST', '/api/upload/abort', { upload_id: job.uid }).catch(() => {});
         }
     }
 
-    function failJob(job, message) {
+    function failJob(job, message, blocked) {
         if (job.status === 'done') return;
         job.status = 'error';
         U.failed++;
         job.ui.row.classList.add('error');
-        job.ui.msg.textContent = message;
+        if (blocked) {
+            U.blocked++;
+            job.blocked = true;
+            job.ui.row.classList.add('blocked');
+            job.ui.msg.textContent = '';
+            job.ui.msg.append(icon('bi-shield-exclamation'), ' ' + message);
+            job.ui.row.title = message;
+        } else {
+            job.ui.msg.textContent = message;
+        }
         job.ui.cancel.remove();
         updateUploadTitle();
     }
@@ -1195,10 +1204,13 @@
         if (!U.total) return;
         updateUploadTitle();
         scheduleRefresh();
-        if (U.failed) toast(U.done + ' berkas terunggah, ' + U.failed + ' gagal.', U.done ? 'warning' : 'danger');
+        if (U.blocked) {
+            const names = U.jobs.filter((x) => x.blocked && !x.reported).map((x) => { x.reported = true; return x.name; });
+            toast(U.blocked + ' berkas diblokir karena terdeteksi virus' + (names.length ? ': ' + names.slice(0, 3).join(', ') + (names.length > 3 ? ', …' : '') : '') + '. ' + U.done + ' berkas lain terunggah.', 'danger');
+        } else if (U.failed) toast(U.done + ' berkas terunggah, ' + U.failed + ' gagal.', U.done ? 'warning' : 'danger');
         else toast(U.done + ' berkas berhasil diunggah.', 'success');
         // reset hitungan untuk gelombang berikutnya (baris tetap terlihat sampai panel ditutup)
-        U.total = 0; U.done = 0; U.failed = 0; U.jobs = U.jobs.filter((j) => j.status === 'uploading' || j.status === 'queued');
+        U.total = 0; U.done = 0; U.failed = 0; U.blocked = 0; U.jobs = U.jobs.filter((j) => j.status === 'uploading' || j.status === 'queued');
         U.dirCache.clear();
     }
 

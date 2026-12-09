@@ -47,7 +47,7 @@ abstract class BaseController extends Controller
         try {
             return $fn();
         } catch (FileException $e) {
-            return $this->fail($e->getMessage(), $e->httpCode());
+            return $this->fail($e->getMessage(), $e->httpCode(), $e->extra());
         } catch (\Throwable $e) {
             if (self::isSchemaError($e)) {
                 log_message('error', 'Skema database usang: ' . $e->getMessage());

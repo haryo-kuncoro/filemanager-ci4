@@ -74,7 +74,24 @@ $feat = [
                                     <input type="password" class="form-control" id="password" name="password" required autocomplete="current-password">
                                 </div>
                             </div>
-                            <button class="btn btn-primary btn-lg w-100" type="submit"><i class="bi bi-box-arrow-in-right me-1"></i> Masuk</button>
+                            <?php if (\App\Libraries\LoginCaptcha::enabled()): ?>
+                                <div class="mb-4">
+                                    <div class="lp-captcha" id="capBox">
+                                        <button type="button" class="lp-cap-check" id="capBtn" role="checkbox" aria-checked="false" aria-labelledby="capLabel">
+                                            <span class="spinner-border spinner-border-sm" id="capSpin" hidden></span>
+                                            <i class="bi bi-check-lg" id="capTick" hidden></i>
+                                        </button>
+                                        <span id="capLabel" class="lp-cap-label">Saya bukan robot</span>
+                                        <i class="bi bi-shield-check ms-auto text-body-secondary" aria-hidden="true"></i>
+                                    </div>
+                                    <input type="hidden" name="captcha_token" id="capToken" value="">
+                                    <div style="position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden" aria-hidden="true">
+                                        <label>Jangan diisi <input type="text" name="website" tabindex="-1" autocomplete="off" value=""></label>
+                                    </div>
+                                    <noscript><div class="form-text text-danger">Aktifkan JavaScript untuk menyelesaikan verifikasi.</div></noscript>
+                                </div>
+                            <?php endif; ?>
+                            <button class="btn btn-primary btn-lg w-100" type="submit" id="loginBtn"><i class="bi bi-box-arrow-in-right me-1"></i> Masuk</button>
                         </form>
                         <hr class="my-4">
                         <p class="small text-body-secondary mb-0 text-center">
@@ -90,4 +107,34 @@ $feat = [
         &copy; <?= date('Y') ?> <?= esc($cfg->appName) ?>
     </footer>
 </div>
+<script>
+(function () {
+    const btn = document.getElementById('capBtn'); if (!btn) return;
+    const form = btn.closest('form'), tok = document.getElementById('capToken'), spin = document.getElementById('capSpin'),
+          tick = document.getElementById('capTick'), box = document.getElementById('capBox'), label = document.getElementById('capLabel');
+    let busy = false;
+    function reset() { tok.value = ''; btn.setAttribute('aria-checked', 'false'); box.classList.remove('ok', 'err'); tick.hidden = true; label.textContent = 'Saya bukan robot'; }
+    async function verify() {
+        if (busy || btn.getAttribute('aria-checked') === 'true') return;
+        busy = true; spin.hidden = false; box.classList.remove('err'); label.textContent = 'Memverifikasi…';
+        try {
+            const csrf = form.querySelector('input[type=hidden][name^="csrf"]');
+            const fd = new FormData(); fd.append(csrf.name, csrf.value);
+            const r = await fetch(<?= json_encode(site_url('login/captcha')) ?>, { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' } });
+            const d = await r.json();
+            if (!r.ok || !d.ok) throw new Error('x');
+            if (d.csrf) csrf.value = d.csrf;
+            await new Promise((res) => setTimeout(res, 1100)); // jeda minimal agar token sah
+            tok.value = d.token; btn.setAttribute('aria-checked', 'true'); box.classList.add('ok'); tick.hidden = false; label.textContent = 'Terverifikasi';
+        } catch (e) { box.classList.add('err'); label.textContent = 'Gagal memverifikasi, coba lagi'; }
+        finally { spin.hidden = true; busy = false; }
+    }
+    btn.addEventListener('click', verify);
+    box.addEventListener('click', (e) => { if (e.target !== btn && !btn.contains(e.target)) verify(); });
+    form.addEventListener('submit', (e) => {
+        if (!tok.value) { e.preventDefault(); label.textContent = 'Centang dahulu: Saya bukan robot'; box.classList.add('err'); }
+    });
+    window.addEventListener('pageshow', (e) => { if (e.persisted) reset(); });
+})();
+</script>
 <?= $this->endSection() ?>
