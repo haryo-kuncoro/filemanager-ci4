@@ -75,6 +75,8 @@ Urutan ClamAV: (1) socket **clamd** (`127.0.0.1:3310` atau `/var/run/clamav/clam
 
 **Heuristik** (PHP murni) mendeteksi: berkas uji EICAR, webshell/kode PHP tersembunyi (termasuk di dalam gambar), executable (PE/ELF/Mach-O) yang menyamar, PowerShell terenkode/dropper skrip, PDF aktif (`/Launch`, JavaScript otomatis), makro tersembunyi di docx/xlsx/pptx, SVG berskrip, isi ZIP (EICAR, executable berekstensi ganda seperti `faktur.pdf.exe`, skrip berisiko) dan bom ZIP. Ini **bukan pengganti antivirus sungguhan**; di VPS sebaiknya pasang `clamav-daemon`. Berkas di atas batas ukuran (bawaan 256 MB) tidak dipindai; antivirus dapat dimatikan dari halaman yang sama. Jika clamd membalas galat (mis. melewati `StreamMaxLength`), pemindaian otomatis beralih ke heuristik, bukan memblokir.
 
+**v1.10.3:** heuristik kini tetap berjalan sebagai lapisan kedua walau ClamAV menyatakan bersih (opsi "Selalu jalankan heuristik juga", bawaan aktif); **PDF yang berisi JavaScript** (`/JS`, `/JavaScript`, termasuk nama yang disamarkan `#xx`) dan `/Launch` diblokir — formulir PDF berskrip yang sah juga akan terblokir, matikan opsi hanya bila memang dibutuhkan; ZIP bersarang diperiksa sampai 2 tingkat. Tombol **Uji ClamAV** kini juga memeriksa status aktif, uji PDF-JavaScript, dan apakah `FileService.php` di server sudah versi terbaru (bila tidak, unggahan tidak dipindai).
+
 Catatan: pengujian dilakukan dengan clamd/clamscan tiruan (protokol INSTREAM dan kode keluar), bukan ClamAV asli.
 
 ## Pengaturan & logo

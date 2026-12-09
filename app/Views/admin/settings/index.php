@@ -79,6 +79,12 @@
                 </select>
                 <div class="form-text mb-3">Pada mode mana pun, bila ClamAV tidak dapat dihubungi pemindaian otomatis beralih ke heuristik sehingga unggahan tidak terhenti.</div>
 
+                <div class="form-check mb-3">
+                    <input class="form-check-input" type="checkbox" id="av_always_heuristic" name="av_always_heuristic" value="1" <?= $av['always_heuristic'] ? 'checked' : '' ?>>
+                    <label class="form-check-label" for="av_always_heuristic">Selalu jalankan heuristik juga setelah ClamAV (disarankan)</label>
+                    <div class="form-text">Lapisan kedua bila ClamAV bersih, mis. database ClamAV tidak lengkap. Hanya menambah pendeteksian.</div>
+                </div>
+
                 <div class="row g-2">
                     <div class="col-md-6">
                         <label class="form-label" for="av_clamd">Alamat clamd (opsional)</label>
@@ -147,7 +153,9 @@
                 html = '<strong><i class="bi bi-exclamation-triangle me-1"></i>ClamAV tidak tersedia</strong> — ' + esc(c.error) + '.<br>Pemindaian otomatis beralih ke <strong>heuristik</strong>.<br><span class="text-body-secondary">Dicoba: ' + c.tried.map(esc).join(', ') + '</span>';
             }
             const eng = d.engine === 'heuristic' ? 'heuristik' : 'ClamAV';
-            html += '<hr class="my-2">Uji deteksi EICAR: <strong>' + esc(d.eicar) + '</strong> memakai ' + eng + ' (mode: ' + esc(d.mode) + (d.fallback ? ', cadangan' : '') + '). Berkas bersih: ' + (d.clean_ok ? 'lolos' : '<strong>salah terdeteksi</strong>') + '.';
+            if (!d.enabled) html += '<hr class="my-2"><strong class="text-danger">Pemindaian virus sedang DIMATIKAN</strong> — aktifkan lalu simpan.';
+            if (!d.hook) html += '<hr class="my-2"><strong class="text-danger">Berkas FileService.php di server belum diperbarui</strong> — unggahan tidak dipindai. Timpa dengan versi terbaru.';
+            html += '<hr class="my-2">Uji PDF berisi JavaScript: <strong>' + (d.pdfjs ? 'terdeteksi' : 'TIDAK terdeteksi') + '</strong>.<br>Uji deteksi EICAR: <strong>' + esc(d.eicar) + '</strong> memakai ' + eng + ' (mode: ' + esc(d.mode) + (d.fallback ? ', cadangan' : '') + '). Berkas bersih: ' + (d.clean_ok ? 'lolos' : '<strong>salah terdeteksi</strong>') + '.';
             mk(c.available ? 'success' : 'warning', html);
         } catch (e) { mk('danger', 'Tidak dapat menghubungi server.'); }
         finally { btn.disabled = false; }

@@ -46,7 +46,7 @@ class Antivirus
     // Pengaturan
     // ------------------------------------------------------------------
 
-    /** @return array{enabled:bool,mode:string,clamd:string,clamscan:string,timeout:int,max_mb:int} */
+    /** @return array{enabled:bool,mode:string,clamd:string,clamscan:string,timeout:int,max_mb:int,always_heuristic:bool} */
     public static function settings(): array
     {
         $mode = (string) SettingModel::get('av_mode', 'auto');
@@ -58,6 +58,7 @@ class Antivirus
             'clamscan' => trim((string) SettingModel::get('av_clamscan', '')),
             'timeout'  => max(5, min(300, (int) SettingModel::get('av_timeout', '30'))),
             'max_mb'   => max(1, min(4096, (int) SettingModel::get('av_max_mb', '256'))),
+            'always_heuristic' => SettingModel::get('av_always_heuristic', '1') === '1',
         ];
     }
 
@@ -87,7 +88,15 @@ class Antivirus
         if ($s['mode'] !== 'heuristic') {
             $clam = $this->scanClamav($path, $s);
             if ($clam['ok']) {
-                return ['status' => $clam['infected'] ? 'infected' : 'clean', 'engine' => $clam['engine'], 'signature' => $clam['signature'], 'fallback' => false, 'note' => null];
+                if ($clam['infected']) {
+                    return ['status' => 'infected', 'engine' => $clam['engine'], 'signature' => $clam['signature'], 'fallback' => false, 'note' => null];
+                }
+                // ClamAV bersih: heuristik tetap dijalankan sebagai lapisan kedua (ClamAV bisa saja memakai database tidak lengkap).
+                if ($s['always_heuristic'] && ($h = $this->heuristic($path, $name)) !== null) {
+                    return ['status' => 'infected', 'engine' => 'heuristic', 'signature' => $h, 'fallback' => false, 'note' => 'Lolos ClamAV, terdeteksi heuristik.'];
+                }
+
+                return ['status' => 'clean', 'engine' => $clam['engine'], 'signature' => null, 'fallback' => false, 'note' => null];
             }
             $res['fallback'] = true;
             $res['note']     = 'ClamAV tidak tersedia (' . $clam['error'] . '); memakai heuristik.';
@@ -419,12 +428,13 @@ class Antivirus
 
         // 5. PDF aktif
         if (str_starts_with(ltrim($head), '%PDF') || $ext === 'pdf') {
-            if (preg_match('~/Launch\b~', $data)) {
+            // Nama PDF boleh disamarkan dengan kode heks (/J#61vaScript) — normalkan dulu.
+            $pdf = str_contains($data, '#') ? preg_replace_callback('/#([0-9a-fA-F]{2})/', static fn ($m) => chr(hexdec($m[1])), $data) : $data;
+            if (preg_match('~/Launch\b~', $pdf)) {
                 return 'Heuristic.PDF.Launch';
             }
-            if (preg_match('~/(OpenAction|AA)\b~', $data) && preg_match('~/(JavaScript|JS)\b~', $data)
-                && preg_match('/eval\s*\(|unescape\s*\(|fromCharCode|util\.printf|getAnnots|collab\.|spray/i', $data)) {
-                return 'Heuristic.PDF.ActiveScript';
+            if (preg_match('~/(JavaScript|JS)\b~', $pdf)) {
+                return 'Heuristic.PDF.JavaScript';
             }
         }
 
@@ -485,7 +495,7 @@ class Antivirus
         return null;
     }
 
-    private function zipSignature(string $path, string $ext): ?string
+    private function zipSignature(string $path, string $ext, int $depth = 0): ?string
     {
         if (! class_exists(\ZipArchive::class)) {
             return null;
@@ -534,6 +544,14 @@ class Antivirus
                 if (is_string($content)) {
                     if (str_contains($content, self::eicar())) {
                         $result = 'Eicar-Test-Signature';
+                    } elseif ($depth < 2 && str_starts_with($content, "PK\x03\x04")) {
+                        // Arsip di dalam arsip: periksa isinya juga (maks. 2 tingkat).
+                        $tmp = tempnam(sys_get_temp_dir(), 'avz');
+                        if ($tmp !== false) {
+                            file_put_contents($tmp, $content);
+                            $result = $this->zipSignature($tmp, $eext, $depth + 1);
+                            @unlink($tmp);
+                        }
                     } elseif (! in_array($eext, self::NATIVE_EXT, true) && $this->isNativeExecutable(substr($content, 0, 4096))
                         && in_array($eext, array_merge(self::IMAGE_EXT, ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'mp3', 'mp4']), true)) {
                         $result = 'Heuristic.Archive.DisguisedExecutable';

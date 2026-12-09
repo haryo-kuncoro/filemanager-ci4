@@ -61,6 +61,7 @@ class Settings extends BaseController
         }
         SettingModel::set('av_enabled', $this->request->getPost('av_enabled') ? '1' : '0');
         SettingModel::set('av_mode', $mode);
+        SettingModel::set('av_always_heuristic', $this->request->getPost('av_always_heuristic') ? '1' : '0');
         SettingModel::set('av_clamd', $clamd);
         SettingModel::set('av_clamscan', $bin);
         SettingModel::set('av_timeout', (string) max(5, min(300, (int) $this->request->getPost('av_timeout'))));
@@ -83,6 +84,8 @@ class Settings extends BaseController
         $f    = $tmp . DIRECTORY_SEPARATOR . 'avtest_' . bin2hex(random_bytes(6));
         file_put_contents($f, Antivirus::eicar());
         $eicar = $av->scan($f, 'eicar.com.txt', $s);
+        file_put_contents($f, "%PDF-1.4\n1 0 obj<</Type/Catalog/OpenAction<</S/JavaScript/JS(app.alert('uji'))>>>>endobj\n");
+        $pdfjs = $av->scan($f, 'uji.pdf', $s)['status'] === 'infected';
         file_put_contents($f, 'Berkas uji bersih.');
         $clean = $av->scan($f, 'bersih.txt', $s);
         @unlink($f);
@@ -98,6 +101,9 @@ class Settings extends BaseController
             'eicar'     => $eicar['status'] === 'infected' ? 'terdeteksi (' . $eicar['signature'] . ')' : 'TIDAK terdeteksi',
             'clean_ok'  => $clean['status'] === 'clean',
             'mode'      => $s['mode'],
+            'hook'      => method_exists(\App\Libraries\FileService::class, 'engineLabel'),
+            'enabled'   => Antivirus::settings()['enabled'],
+            'pdfjs'     => $pdfjs,
             'csrf'      => csrf_hash(),
         ]);
     }
